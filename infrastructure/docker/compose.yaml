@@ -1,0 +1,22 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: xeroxmate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: xeroxmate_user
+      POSTGRES_PASSWORD: XeroxMateLocal_2026_Strong
+      POSTGRES_DB: xeroxmate_db
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - xeroxmate_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xeroxmate_user -d xeroxmate_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  xeroxmate_postgres_data:

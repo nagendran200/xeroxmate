@@ -1,0 +1,232 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AgentStatus {
+  ONLINE
+  OFFLINE
+  BUSY
+}
+
+enum PrinterStatus {
+  ONLINE
+  OFFLINE
+  ERROR
+}
+
+enum OrderStatus {
+  CREATED
+  AWAITING_PAYMENT
+  PAID
+  QUEUED
+  PRINTING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum PrintType {
+  PDF
+  ID_CARD
+  PASSPORT_PHOTO
+}
+
+enum FileStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+  DELETED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PrintJobStatus {
+  QUEUED
+  ASSIGNED
+  PRINTING
+  SUBMITTED_TO_SPOOLER
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Shop {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  address   String?
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agents   PrintAgent[]
+  printers Printer[]
+  orders   Order[]
+}
+
+model PrintAgent {
+  id          String      @id @default(uuid())
+  shopId      String
+  name        String
+  tokenHash   String      @unique
+  status      AgentStatus @default(OFFLINE)
+  lastSeenAt  DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  shop     Shop      @relation(fields: [shopId], references: [id])
+  printers Printer[]
+
+  @@index([shopId, status])
+}
+
+model Printer {
+  id             String        @id @default(uuid())
+  shopId         String
+  agentId        String?
+  name           String
+  systemName     String
+  status         PrinterStatus @default(OFFLINE)
+  supportsColor  Boolean       @default(false)
+  supportsDuplex Boolean       @default(false)
+  paperSizes     String[]      @default(["A4"])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  shop      Shop        @relation(fields: [shopId], references: [id])
+  agent     PrintAgent? @relation(fields: [agentId], references: [id])
+  printJobs PrintJob[]
+
+  @@unique([shopId, systemName])
+  @@index([shopId, status])
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  name      String?
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+
+  orders Order[]
+
+  @@index([phone])
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  orderNumber    String      @unique
+  shopId         String
+  customerId     String?
+  status         OrderStatus @default(CREATED)
+  subtotalPaise  Int
+  taxPaise       Int         @default(0)
+  totalPaise     Int
+  currency       String      @default("INR")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  shop         Shop           @relation(fields: [shopId], references: [id])
+  customer     Customer?      @relation(fields: [customerId], references: [id])
+  items        OrderItem[]
+  files        UploadedFile[]
+  payments     Payment[]
+  printJobs    PrintJob[]
+
+  @@index([shopId, status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             String   @id @default(uuid())
+  orderId        String
+  printType      PrintType
+  quantity       Int      @default(1)
+  unitPricePaise Int
+  totalPricePaise Int
+  options        Json?
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model UploadedFile {
+  id           String     @id @default(uuid())
+  orderId      String?
+  originalName String
+  mimeType     String
+  sizeBytes    BigInt
+  storageKey   String     @unique
+  sha256       String?
+  status       FileStatus @default(UPLOADED)
+  expiresAt    DateTime?
+  createdAt    DateTime   @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([expiresAt])
+}
+
+model Payment {
+  id                    String        @id @default(uuid())
+  orderId               String
+  provider              String        @default("RAZORPAY")
+  providerOrderId       String?       @unique
+  providerPaymentId     String?       @unique
+  amountPaise           Int
+  status                PaymentStatus @default(PENDING)
+  signatureVerifiedAt   DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, status])
+}
+
+model PrintJob {
+  id             String         @id @default(uuid())
+  orderId        String
+  printerId      String?
+  status         PrintJobStatus @default(QUEUED)
+  copies         Int            @default(1)
+  options        Json?
+  attempts       Int            @default(0)
+  externalJobId  String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  order   Order         @relation(fields: [orderId], references: [id])
+  printer Printer?      @relation(fields: [printerId], references: [id])
+  events  PrintJobEvent[]
+
+  @@index([status, createdAt])
+  @@index([printerId, status])
+}
+
+model PrintJobEvent {
+  id         String         @id @default(uuid())
+  printJobId String
+  status     PrintJobStatus
+  message    String?
+  metadata   Json?
+  createdAt  DateTime       @default(now())
+
+  printJob PrintJob @relation(fields: [printJobId], references: [id], onDelete: Cascade)
+
+  @@index([printJobId, createdAt])
+}
