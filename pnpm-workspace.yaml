@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "agents/*"
 allowBuilds:
   "@prisma/engines": true
   esbuild: true

@@ -5,6 +5,8 @@ import helmet from "helmet";
 import { prisma } from "./lib/prisma.js";
 import shopRoutes from "./modules/shops/shop.routes.js";
 import agentRoutes from "./modules/agents/agent.routes.js";
+import printerRoutes from "./modules/printers/printer.routes.js";
+import fileRoutes from "./modules/files/file.routes.js";
 
 const app: Express = express();
 
@@ -51,4 +53,6 @@ app.get("/api/health/db", async (_req, res) => {
 });
 app.use("/api/shops", shopRoutes);
 app.use("/api/agents", agentRoutes);
+app.use("/api/printers", printerRoutes);
+app.use("/api/files", fileRoutes);
 export default app;
